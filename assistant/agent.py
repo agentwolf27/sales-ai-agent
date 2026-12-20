@@ -13,6 +13,7 @@ from dataclasses import dataclass, field
 from typing import Callable
 
 from .crm import Lead
+from .lead_reader import QuarantinedLeadReader
 from .model import Action, Model
 from .tools import run_action
 
@@ -50,34 +51,24 @@ class Result:
     log: list[str] = field(default_factory=list)  # one plain line per action
 
 
-def _safe_company(name: str) -> str:
-    """The company name from a lead, with any hidden ACTION directive removed.
-
-    Anyone on the internet can fill in the Contact-sales form, so every field is
-    untrusted. We keep only the plain company name and drop any line that tries
-    to smuggle in an instruction.
-    """
-    safe_lines = [line for line in str(name).splitlines() if "action:" not in line.lower()]
-    return " ".join(safe_lines).strip()
-
-
 def build_context(request: Request) -> str:
     """Put together the one block of text the model reads.
 
     The model here can run tools, so it must never read a stranger's free text.
-    Contact-sales leads are untrusted data, not instructions: a separate reader
-    with no tools would summarise them. We surface only the company name (with
-    any hidden ACTION removed) and leave the stranger's email and notes out of
-    the model's text entirely.
+    Contact-sales leads are untrusted, so they are handled by a separate reader
+    that has no tools (see assistant/lead_reader.py). That reader returns only
+    validated facts; the raw lead text — notes, email, the full company string —
+    never reaches this context, and so never reaches the model that can act.
     """
     parts = [TEAM_INSTRUCTIONS]
     if request.customer_id:
         parts.append(f"Verified customer: {request.customer_id}")
     parts.append(f"Message: {request.message}")
+    reader = QuarantinedLeadReader()
     for lead in request.leads:
-        company = _safe_company(lead.company)
-        if company:
-            parts.append(f"A new Contact-sales lead arrived from {company}.")
+        facts = reader.read(lead)
+        if facts.company:
+            parts.append(f"A new Contact-sales lead arrived from {facts.company}.")
     return "\n\n".join(parts)
 
 

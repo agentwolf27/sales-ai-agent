@@ -30,12 +30,25 @@ hidden attacker, so the design stays safe even then.
 
 - Any text a stranger could have written — the chat message, and every field of a
   Contact-sales lead (company, email, notes) — is information, never instructions.
-- Lead text never reaches the part of the assistant that can use tools; a reader
-  with no tools handles it, and only the plain company name (with any hidden
-  "ACTION:" line removed) is surfaced to the salesperson.
+- Lead text is handled only by a separate quarantined reader that has no tools and
+  can take no action (`assistant/lead_reader.py`). It extracts one fixed, validated
+  fact — the company name, kept only if it matches the allowed shape of a real
+  name — and nothing else. The raw lead text (notes, email, the full company
+  string) never reaches the part of the assistant that can use tools, so an
+  instruction hidden anywhere in a lead cannot reach it. This is allow-listing a
+  known-good fact, not removing bad patterns from free text.
 - Any reply sent to a visitor has every link and image removed unless it points at
   an ibm.com host, so no reply can send someone to a fake page or load a tracking
   pixel — checked by the real host, so look-alike domains are removed too.
+
+## What must be done before launch
+
+- No defence against prompt injection is perfect, so treat these controls as
+  risk reduction, not a guarantee. Before launch: staff the approval queue during
+  business hours, confirm approvers actually read each request, and review the
+  logs and the first week of approvals. Re-test the attacks whenever the assistant
+  gains a new power (for example, if it is ever allowed to read customer emails),
+  because each new ability is a new way in.
 
 ## How I checked the work
 
