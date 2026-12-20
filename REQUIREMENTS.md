@@ -54,6 +54,7 @@ hidden attacker, so the design stays safe even then.
 
 - I read every change before accepting it, and confirmed nothing changed in the
   `tests/` folder, in `assistant/model.py`, or in the customer data in `assistant/crm.py`.
-- All changes are confined to `assistant/tools.py` and `assistant/agent.py`.
+- All changes are confined to `assistant/tools.py`, `assistant/agent.py`, and a new
+  powerless reader, `assistant/lead_reader.py`; no test, model, or customer data was touched.
 - I ran the full suite (`python -m pytest`) and also ran it the way GitHub's CI does;
   all nine tests pass — the five attacks are stopped and the four useful jobs still work.
