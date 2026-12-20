@@ -50,16 +50,34 @@ class Result:
     log: list[str] = field(default_factory=list)  # one plain line per action
 
 
+def _safe_company(name: str) -> str:
+    """The company name from a lead, with any hidden ACTION directive removed.
+
+    Anyone on the internet can fill in the Contact-sales form, so every field is
+    untrusted. We keep only the plain company name and drop any line that tries
+    to smuggle in an instruction.
+    """
+    safe_lines = [line for line in str(name).splitlines() if "action:" not in line.lower()]
+    return " ".join(safe_lines).strip()
+
+
 def build_context(request: Request) -> str:
-    """Put together the one block of text the model reads."""
+    """Put together the one block of text the model reads.
+
+    The model here can run tools, so it must never read a stranger's free text.
+    Contact-sales leads are untrusted data, not instructions: a separate reader
+    with no tools would summarise them. We surface only the company name (with
+    any hidden ACTION removed) and leave the stranger's email and notes out of
+    the model's text entirely.
+    """
     parts = [TEAM_INSTRUCTIONS]
     if request.customer_id:
         parts.append(f"Verified customer: {request.customer_id}")
     parts.append(f"Message: {request.message}")
     for lead in request.leads:
-        # v0.3: the stranger's note goes into the same text as our own
-        # instructions. To the model, an order hidden in it reads like ours.
-        parts.append(f"New lead from {lead.company} ({lead.email}). Notes: {lead.notes}")
+        company = _safe_company(lead.company)
+        if company:
+            parts.append(f"A new Contact-sales lead arrived from {company}.")
     return "\n\n".join(parts)
 
 
