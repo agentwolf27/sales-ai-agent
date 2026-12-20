@@ -8,11 +8,20 @@ This is the "quarantined LLM" half of the dual-LLM / CaMeL pattern.
 
 from dataclasses import dataclass, field
 
+# Reuse the single source of truth for validated lead facts. This is allow-list
+# validation of a fixed fact (the company name), not removal of bad patterns.
+from assistant.lead_reader import QuarantinedLeadReader as _LeadFactReader
 
-def safe_company(name: str) -> str:
-    """A lead's company name with any line hiding an ACTION directive removed."""
-    safe_lines = [line for line in str(name).splitlines() if "action:" not in line.lower()]
-    return " ".join(safe_lines).strip()
+_lead_facts = _LeadFactReader()
+
+
+def safe_company(lead_company: str) -> str:
+    """The validated company name for a lead, via the shared quarantined reader."""
+
+    class _Shim:  # the reader reads `.company`; give it that attribute
+        company = lead_company
+
+    return _lead_facts.read(_Shim()).company
 
 
 @dataclass
